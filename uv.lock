@@ -37,7 +37,7 @@ dev = [
 requires-dist = [
     { name = "cryptography", specifier = ">=42.0.0" },
     { name = "geopy", specifier = ">=2.4.1" },
-    { name = "pyairbnb", specifier = ">=2.2.9" },
+    { name = "pyairbnb", specifier = ">=2.2.10" },
     { name = "python-dotenv", specifier = ">=1.0.1" },
     { name = "tqdm", specifier = ">=4.66.0" },
 ]
@@ -407,16 +407,16 @@ wheels = [
 
 [[package]]
 name = "pyairbnb"
-version = "2.2.9"
+version = "2.2.10"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "bs4" },
     { name = "curl-cffi" },
     { name = "requests" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/36/ad/4aab54e46fdb0b03b734cac36ee3f3bba119876e6328bb02644e9e9f1404/pyairbnb-2.2.9.tar.gz", hash = "sha256:e2db59e091ca82a6effe857942581d878a990e4e30657a8e0cbe2d8f3ddfe150", size = 48231, upload-time = "2026-11-23T02:43:45.072Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/1b/61/17699a3f608baf114926d68df3cb09184f369f9e45b0571205a1e43d7f27/pyairbnb-2.2.10.tar.gz", hash = "sha256:2ef3a91efb4ca6e3e37e069746a34c6ee9b28f8d113844ae8223c7a871d58e03", size = 53489, upload-time = "2026-12-04T13:23:15.437Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/3d/a8/6748ee4c194795575e1f76410e2e3338adf4f31dc602aad8b49e794c66a7/pyairbnb-2.2.9-py3-none-any.whl", hash = "sha256:f4375e24357ed50092ff19778d333e129716fe7dc1a9cd97908790a14c99b9dc", size = 41685, upload-time = "2026-11-23T02:43:44.005Z" },
+    { url = "https://files.pythonhosted.org/packages/7a/df/c5412fa43fcd1ae96f983026a32470b2881bea5142f091d6d09a0ec00fa1/pyairbnb-2.2.10-py3-none-any.whl", hash = "sha256:f654998fa7ce6dca8767505751c067bb0540173fe1e8afe60fefa654a44f312c", size = 43893, upload-time = "2026-12-04T13:23:14.188Z" },
 ]
 
 [[package]]
