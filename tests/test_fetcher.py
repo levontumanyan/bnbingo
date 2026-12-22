@@ -7,9 +7,12 @@ from bnbingo.fetcher import get_listing_details, search_listings, set_session_co
 def test_set_session_cookie_parses_cookie_pairs(mocker):
 	mocker.patch.object(fetcher, "AIRBNB_COOKIE", None)
 	mocker.patch.object(fetcher, "ACTIVE_COOKIES_DICT", {})
+	mocker.patch.dict(fetcher.pyairbnb.search.headers_global, {}, clear=False)
 	set_session_cookie(" a=1; b=two=three; bare")
 	assert fetcher.AIRBNB_COOKIE == "a=1; b=two=three; bare"
 	assert fetcher.ACTIVE_COOKIES_DICT == {"a": "1", "b": "two=three"}
+	assert fetcher.pyairbnb.search.headers_global["Cookie"] == "a=1; b=two=three; bare"
+	assert fetcher.pyairbnb.search.headers_global["X-CSRF-Without-Token"] == "1"
 
 
 def test_get_listing_details_cache_hit(mocker, tmp_path):

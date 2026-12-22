@@ -13,6 +13,7 @@ from importlib.metadata import version
 
 import pyairbnb.api
 import pyairbnb.price
+import pyairbnb.search
 import pyairbnb.start
 
 import bnbingo.fetcher as fetcher
@@ -50,6 +51,11 @@ def test_reviews_run_pure_upstream():
 	assert "get_from_offset" not in [
 		n for n in dir(fetcher) if n.startswith("_reviews")
 	]
+
+
+def test_search_headers_global_is_patchable():
+	"""Search cookie forwarding relies on pyairbnb.search.headers_global being a mutable dict."""
+	assert isinstance(pyairbnb.search.headers_global, dict)
 
 
 def test_upstream_floor_is_respected():

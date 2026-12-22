@@ -245,6 +245,15 @@ def _get_session():
 ACTIVE_COOKIES_DICT = {}
 
 
+def _sync_search_cookie():
+	if AIRBNB_COOKIE:
+		pyairbnb.search.headers_global["Cookie"] = AIRBNB_COOKIE
+		pyairbnb.search.headers_global["X-CSRF-Without-Token"] = "1"
+	else:
+		pyairbnb.search.headers_global.pop("Cookie", None)
+		pyairbnb.search.headers_global.pop("X-CSRF-Without-Token", None)
+
+
 def set_session_cookie(cookie_str):
 	global AIRBNB_COOKIE, ACTIVE_COOKIES_DICT
 	if cookie_str:
@@ -252,6 +261,7 @@ def set_session_cookie(cookie_str):
 		ACTIVE_COOKIES_DICT = dict(
 			item.split("=", 1) for item in AIRBNB_COOKIE.split("; ") if "=" in item
 		)
+		_sync_search_cookie()
 
 
 if AIRBNB_COOKIE:
@@ -261,6 +271,7 @@ else:
 	if brave_cookies:
 		ACTIVE_COOKIES_DICT = brave_cookies
 		AIRBNB_COOKIE = "; ".join([f"{k}={v}" for k, v in brave_cookies.items()])
+		_sync_search_cookie()
 
 
 # details.get: no local patch needed — upstream pyairbnb >= 2.2.9 (PR #75) sends session
