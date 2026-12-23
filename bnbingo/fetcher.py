@@ -164,6 +164,55 @@ def _refresh_operation_hash(operation_name):
 pyairbnb.price.BASE_URL = "https://www.airbnb.ca/api/v3/StaysPdpSections"
 pyairbnb.price.PERSISTED_QUERY_HASH = _get_operation_hash("StaysPdpSections")
 
+_orig_price_build_headers = pyairbnb.price._build_headers
+
+
+def _ca_price_build_headers(
+	api_key,
+	proxy_url,
+	referer="https://www.airbnb.ca/",
+	timeout=pyairbnb.price.DEFAULT_TIMEOUT,
+):
+	return _orig_price_build_headers(
+		api_key, proxy_url, referer=referer, timeout=timeout
+	)
+
+
+pyairbnb.price._build_headers = _ca_price_build_headers
+
+_orig_parse_price_response = pyairbnb.price._parse_price_response
+
+
+def _patched_parse_price_response(data):
+	result = _orig_parse_price_response(data)
+	main = result.get("main")
+	if isinstance(main, dict) and not (
+		main.get("discountedPrice") or main.get("price")
+	):
+		sections = (
+			((data or {}).get("data") or {})
+			.get("presentation", {})
+			.get("stayProductDetailPage", {})
+			.get("sections", {})
+			.get("sections", [])
+		)
+		for section in sections:
+			if section.get("sectionId") != "BOOK_IT_SIDEBAR":
+				continue
+			primary = (
+				(section.get("section") or {})
+				.get("structuredDisplayPrice", {})
+				.get("primaryLine", {})
+			)
+			plain_price = primary.get("price")
+			if plain_price:
+				main["price"] = plain_price
+			break
+	return result
+
+
+pyairbnb.price._parse_price_response = _patched_parse_price_response
+
 
 def _new_pdp_exact_price(
 	listing_id,
@@ -347,26 +396,15 @@ def get_listing_details(
 				logger.error(f"Error fetching details for listing {listing_id}: {e}")
 				return None
 
-	# Fetch exact authenticated pricing if dates provided
 	if details and check_in and check_out:
 		try:
-			try:
-				exact = _new_pdp_exact_price(
-					listing_id,
-					check_in,
-					check_out,
-					adults,
-					currency=currency,
-				)
-			except Exception as price_err:
-				# Upstream pyairbnb.price.get already refreshes the persisted-query
-				# hash and retries once internally; refresh our local hash cache
-				# for the other operations and surface the failure loudly.
-				logger.warning(
-					f"Exact price fetch failed for {listing_id} ({price_err})"
-				)
-				_refresh_operation_hash("StaysPdpSections")
-				raise
+			exact = _new_pdp_exact_price(
+				listing_id,
+				check_in,
+				check_out,
+				adults,
+				currency=currency,
+			)
 
 			if exact:
 				details["exact_price"] = {

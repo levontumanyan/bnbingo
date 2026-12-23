@@ -33,6 +33,8 @@ def test_perf_stubs_are_applied():
 def test_price_endpoint_is_canadian():
 	"""Price quotes must come from airbnb.ca (matches the airbnb.ca page prices)."""
 	assert pyairbnb.price.BASE_URL == "https://www.airbnb.ca/api/v3/StaysPdpSections"
+	headers = pyairbnb.price._build_headers("dummy_key", None)
+	assert headers["Referer"] == "https://www.airbnb.ca/"
 
 
 def test_price_hash_seed_is_valid_sha256():
@@ -56,6 +58,35 @@ def test_reviews_run_pure_upstream():
 def test_search_headers_global_is_patchable():
 	"""Search cookie forwarding relies on pyairbnb.search.headers_global being a mutable dict."""
 	assert isinstance(pyairbnb.search.headers_global, dict)
+
+
+def test_price_parse_handles_undiscounted_primary_line():
+	payload = {
+		"data": {
+			"presentation": {
+				"stayProductDetailPage": {
+					"sections": {
+						"sections": [
+							{
+								"sectionId": "BOOK_IT_SIDEBAR",
+								"section": {
+									"structuredDisplayPrice": {
+										"primaryLine": {
+											"price": "$682\xa0CAD",
+											"qualifier": "for 4 nights",
+										},
+										"explanationData": {"priceDetails": []},
+									}
+								},
+							}
+						]
+					}
+				}
+			}
+		}
+	}
+	parsed = pyairbnb.price._parse_price_response(payload)
+	assert parsed["main"]["price"] == "$682\xa0CAD"
 
 
 def test_upstream_floor_is_respected():
