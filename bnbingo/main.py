@@ -125,6 +125,9 @@ def run_survey(args, search_amenities, logger):
 			language=args.language,
 			free_cancellation=args.free_cancellation,
 			zoom_value=DEFAULT_ZOOM,
+			adults=resolve_adults(
+				getattr(args, "adults", None), getattr(args, "max_guests", None)
+			),
 			complete=args.complete,
 		)
 
@@ -248,6 +251,10 @@ def _format_coords(coords):
 		return f"{float(lat):.4f}, {float(lng):.4f}"
 	except (TypeError, ValueError):
 		return "-"
+
+
+def resolve_adults(adults, max_guests=None):
+	return adults if adults is not None else (max_guests or 1)
 
 
 def _load_scoring_policy(args, amenity_map):
@@ -401,6 +408,12 @@ def main():
 		help="Filter listings by target neighborhoods (comma-separated, e.g. 'Cayma, Yanahuara')",
 	)
 	parser.add_argument(
+		"--adults",
+		type=int,
+		default=None,
+		help="Number of adult guests for Airbnb search, pricing, and listing URLs (default: 1)",
+	)
+	parser.add_argument(
 		"--max_guests",
 		type=int,
 		default=None,
@@ -493,6 +506,8 @@ def main():
 	)
 
 	args = parser.parse_args()
+	if args.adults is not None and args.adults < 1:
+		parser.error("--adults must be at least 1")
 
 	nightly_set = any(
 		v is not None
@@ -561,7 +576,7 @@ def main():
 			sys.exit(1)
 
 		listing_ids = [str(item["id"]) for item in host_listings if item.get("id")]
-		adults_count = args.max_guests or 1
+		adults_count = resolve_adults(args.adults, args.max_guests)
 		details_by_id = batch_get_listing_details(
 			listing_ids,
 			currency=args.currency,
@@ -614,11 +629,9 @@ def main():
 				arg in sys.argv for arg in ["--check_out", "--check-out"]
 			):
 				args.check_out = qp["check_out"][0]
-			if "adults" in qp and not any(
-				arg in sys.argv for arg in ["--max_guests", "--max-guests"]
-			):
+			if "adults" in qp and "--adults" not in sys.argv:
 				try:
-					args.max_guests = int(qp["adults"][0])
+					args.adults = int(qp["adults"][0])
 				except (ValueError, TypeError):
 					pass
 
@@ -645,12 +658,9 @@ def main():
 								args.check_in = mqp["check_in"][0]
 								args.check_out = mqp["check_out"][0]
 								dates_specified = True
-								if "adults" in mqp and not any(
-									arg in sys.argv
-									for arg in ["--max_guests", "--max-guests"]
-								):
+								if "adults" in mqp and "--adults" not in sys.argv:
 									try:
-										args.max_guests = int(mqp["adults"][0])
+										args.adults = int(mqp["adults"][0])
 									except (ValueError, TypeError):
 										pass
 								break
@@ -662,12 +672,13 @@ def main():
 		d2 = datetime.strptime(args.check_out, "%Y-%m-%d")
 		num_nights = max(1, (d2 - d1).days)
 
+		adults_count = resolve_adults(args.adults, args.max_guests)
 		details = get_listing_details(
 			room_id,
 			currency=args.currency,
 			check_in=args.check_in,
 			check_out=args.check_out,
-			adults=args.max_guests or 1,
+			adults=adults_count,
 		)
 		if not details:
 			logger.error(f"Failed to fetch details for room {room_id}")
@@ -730,7 +741,7 @@ def main():
 		sub_title = (details.get("sub_description") or {}).get("title") or details.get(
 			"room_type", ""
 		)
-		adults_count = args.max_guests or 1
+		adults_count = resolve_adults(args.adults, args.max_guests)
 		if dates_specified and args.check_in and args.check_out:
 			room_url = f"https://www.airbnb.ca/rooms/{room_id}?check_in={args.check_in}&check_out={args.check_out}&adults={adults_count}"
 		else:
@@ -956,6 +967,7 @@ def main():
 		f"--- Searching in {args.location} (Price: {api_min_price}-{api_max_price} {args.currency}) ---"
 	)
 
+	adults_count = resolve_adults(args.adults, args.max_guests)
 	listings = search_listings(
 		coords,
 		check_in=args.check_in,
@@ -968,7 +980,7 @@ def main():
 		language=args.language,
 		free_cancellation=args.free_cancellation,
 		zoom_value=DEFAULT_ZOOM,
-		adults=args.max_guests or 1,
+		adults=adults_count,
 		complete=args.complete,
 	)
 
@@ -1140,7 +1152,7 @@ def main():
 		max_workers=10,
 		check_in=args.check_in,
 		check_out=args.check_out,
-		adults=args.max_guests or 1,
+		adults=adults_count,
 	)
 
 	for listing in listings:
@@ -1150,6 +1162,11 @@ def main():
 
 		if details:
 			person_cap = int(details.get("person_capacity", 2) or 2)
+			if args.adults and person_cap < args.adults:
+				logger.debug(
+					f"  Skipping {listing_id}: capacity {person_cap} below adults {args.adults}"
+				)
+				continue
 			if args.max_guests and person_cap > args.max_guests:
 				logger.debug(
 					f"  Skipping {listing_id}: capacity {person_cap} exceeds max_guests {args.max_guests}"
@@ -1200,7 +1217,6 @@ def main():
 			review_evidence = scorer.extract_review_evidence(details)
 
 			score, penalties = scorer.calculate_score(details)
-			adults_count = args.max_guests or 1
 			room_url = (
 				f"https://www.airbnb.ca/rooms/{listing_id}?check_in={args.check_in}&check_out={args.check_out}&adults={adults_count}"
 				if args.check_in and args.check_out
@@ -1254,7 +1270,7 @@ def main():
 			check_in=args.check_in,
 			check_out=args.check_out,
 			max_guests=args.max_guests,
-			adults=args.max_guests or 1,
+			adults=adults_count,
 		)
 		json_ok = generate_json_report(
 			scored_results,
@@ -1262,7 +1278,7 @@ def main():
 			check_in=args.check_in,
 			check_out=args.check_out,
 			max_guests=args.max_guests,
-			adults=args.max_guests or 1,
+			adults=adults_count,
 		)
 
 		if not (csv_ok and json_ok):

@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from bnbingo.main import (
 	filter_by_bounds,
 	parse_cities,
+	resolve_adults,
 	resolve_price_filters,
 	run_survey,
 	within_price_bounds,
@@ -105,6 +106,13 @@ def test_survey_enforces_price_cap(monkeypatch):
 	run_survey(args, [], logging.getLogger("bnbingo-test"))
 	assert captured["results"][0]["total_found"] == 1
 	assert captured["results"][0]["median_total"] == 100
+
+
+def test_resolve_adults_decouples_from_max_guests():
+	assert resolve_adults(4, None) == 4
+	assert resolve_adults(4, 6) == 4
+	assert resolve_adults(None, 2) == 2
+	assert resolve_adults(None, None) == 1
 
 
 def test_load_scoring_policy_amenity_flag():

@@ -7,9 +7,12 @@ from bnbingo.fetcher import get_listing_details, search_listings, set_session_co
 def test_set_session_cookie_parses_cookie_pairs(mocker):
 	mocker.patch.object(fetcher, "AIRBNB_COOKIE", None)
 	mocker.patch.object(fetcher, "ACTIVE_COOKIES_DICT", {})
+	mocker.patch.dict(fetcher.pyairbnb.search.headers_global, {}, clear=False)
 	set_session_cookie(" a=1; b=two=three; bare")
 	assert fetcher.AIRBNB_COOKIE == "a=1; b=two=three; bare"
 	assert fetcher.ACTIVE_COOKIES_DICT == {"a": "1", "b": "two=three"}
+	assert fetcher.pyairbnb.search.headers_global["Cookie"] == "a=1; b=two=three; bare"
+	assert fetcher.pyairbnb.search.headers_global["X-CSRF-Without-Token"] == "1"
 
 
 def test_get_listing_details_cache_hit(mocker, tmp_path):
@@ -175,3 +178,25 @@ def test_extract_operation_hash():
 	)
 	assert _extract_operation_hash(sample_js, "StaysSearch") == "a" * 64
 	assert _extract_operation_hash(sample_js, "OtherOp") is None
+
+
+def test_new_pdp_exact_price_parses_undiscounted_response(mocker):
+	mocker.patch(
+		"bnbingo.fetcher.pyairbnb.price.get",
+		return_value={
+			"main": {
+				"price": "$682\xa0CAD",
+				"discountedPrice": None,
+				"originalPrice": None,
+				"qualifier": "for 4 nights",
+				"details": {},
+			}
+		},
+	)
+	res = fetcher._new_pdp_exact_price(
+		"1618325965739564685", "2026-12-25", "2026-12-29", 4, currency="CAD"
+	)
+	assert res["amount"] == 682.0
+	assert res["orig_amount"] == 682.0
+	assert res["discount_pct"] == 0.0
+	assert res["nightly"] == 170.5
